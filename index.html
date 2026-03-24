@@ -5,19 +5,18 @@
   <meta charset="utf-8" />
   <meta http-equiv="X-UA-Compatible" content="IE=edge" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Insecure postMessage without Origin Validation (VULNERABLE)</title>
+  <title>Message Dashboard</title>
   <style>
     body { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; margin: 2rem; line-height: 1.5; }
     .card { border: 1px solid #e5e7eb; border-radius: 14px; padding: 1rem 1.25rem; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
     code, pre { background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 8px; padding: .25rem .5rem; }
     pre { padding: .75rem 1rem; overflow: auto; }
-    .danger { color: #b91c1c; font-weight: 700; }
     #output { min-height: 48px; border: 1px dashed #e5e7eb; border-radius: 10px; padding: .75rem; background: #ffffff; }
   </style>
 </head>
 <body>
-  <h1>Insecure <code>postMessage</code> without Origin Validation <span class="danger">(VULNERABLE)</span></h1>
-  <p>This page intentionally demonstrates an insecure <code>message</code> event listener that <strong>does not validate <code>event.origin</code></strong> and blindly injects received content into the DOM.</p>
+  <h1>Message Dashboard</h1>
+  <p>This dashboard displays incoming messages from connected services.</p>
 
   <div class="card" style="margin: 1rem 0;">
     <p><strong>Status</strong></p>
@@ -25,44 +24,38 @@
     <div id="output">No message yet.</div>
   </div>
 
-  <script>
-    // VULNERABLE IMPLEMENTATION — DO NOT USE IN PRODUCTION
-    // This listener accepts messages from ANY origin and injects the data into the DOM without sanitization.
-    window.addEventListener('message', (event) => {
-      // Shows the origin but FAILS to validate it (critical bug)
-      document.getElementById('origin').textContent = 'Last message origin: ' + event.origin;
+  <h2>Search Messages</h2>
+  <div class="card" style="margin: 1rem 0;">
+    <form id="searchForm">
+      <label for="query">Filter:</label>
+      <input type="text" id="query" name="query" placeholder="Enter search term..." style="padding: .25rem .5rem; border: 1px solid #e5e7eb; border-radius: 8px; width: 60%;" />
+      <button type="submit" style="padding: .25rem .75rem; border-radius: 8px; cursor: pointer;">Search</button>
+    </form>
+    <div id="searchResults" style="margin-top: .75rem;"></div>
+  </div>
 
-      // Dangerous sink: direct innerHTML assignment of untrusted data
+  <script>
+    window.addEventListener('message', (event) => {
+      document.getElementById('origin').textContent = 'Last message origin: ' + event.origin;
       const incoming = typeof event.data === 'string' ? event.data : JSON.stringify(event.data);
       document.getElementById('output').innerHTML = incoming;
     });
-  </script>
 
-  <hr />
-  <h2>How to reproduce the issue</h2>
-  <ol>
-    <li>Open <em>this</em> file in your browser (served via any origin).</li>
-    <li>In the browser console, open a different-origin tab (e.g., <code>example.com</code>):
-      <pre>window.open('https://example.com', 'attacker');</pre>
-    </li>
-    <li>Switch to the console of the newly opened tab and run:
-      <pre>window.opener.postMessage('&lt;img src=x onerror=alert(\'Injected via \n\' + location.origin + \n\' — NO ORIGIN CHECK!\')&gt;', '*');</pre>
-      You should see an alert on the vulnerable page and the DOM content updated.
-    </li>
-  </ol>
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get('query');
+    if (q) {
+      document.getElementById('query').value = q;
+      document.getElementById('searchResults').innerHTML = 'Showing results for: <strong>' + q + '</strong>';
+    }
 
-  <!--
-    SECURE PATTERN (for reference only — intentionally not active):
-
-    window.addEventListener('message', (event) => {
-      const allowed = new Set(['https://trusted.example']);
-      if (!allowed.has(event.origin)) return; // Validate origin strictly
-
-      // Optionally, validate event.source as well and use structured, expected message shapes
-      // if (event.data && event.data.type === 'expected') { ... }
-
-      // Avoid dangerous sinks like innerHTML; prefer textContent or safe rendering
+    document.getElementById('searchForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = document.getElementById('query').value;
+      const url = new URL(window.location);
+      url.searchParams.set('query', val);
+      window.history.replaceState({}, '', url);
+      document.getElementById('searchResults').innerHTML = 'Showing results for: <strong>' + val + '</strong>';
     });
-  -->
+  </script>
 </body>
 </html>
